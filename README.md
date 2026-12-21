@@ -1,159 +1,110 @@
-# Security Event API Monitor 1.0
+# Security Event API Monitor 1.1
 
 ## Projektbeskrivning
 
-Security Event API Monitor 1.0 är ett Pythonprogram som hämtar simulerade säkerhetshändelser från ett lokalt HTTP-API.
+Security Event API Monitor är ett Pythonprogram som hämtar och validerar simulerade säkerhetshändelser från ett lokalt API.
 
-Programmet använder biblioteket `requests` för att skicka en HTTP GET-förfrågan, kontrollera svarets statuskod och läsa JSON-data.
+Version 1.1 bygger vidare på version 1.0 med förbättrad felhantering, validering av JSON-data och tydligare resultatmeddelanden.
 
-Resultatet presenteras i terminalen och visar bland annat antal mottagna händelser samt information om den första säkerhetshändelsen.
+## Teknologier
 
-## Tekniker och verktyg
-
-- Python 3
+- Python
 - Requests
-- HTTP och REST-principer
 - JSON
-- Virtuell Pythonmiljö (`venv`)
+- HTTP
 - Git och GitHub
 - Visual Studio Code
 
 ## Projektstruktur
 
-```text
-security-event-api-monitor/
-├── api_data/
-│   └── security_events.json
-├── api_client.py
-├── main.py
-├── requirements.txt
-├── README.md
-└── .gitignore
-```
-
-**Filerna har följande funktioner:**
-
-- `main.py` – Startar programmet och presenterar resultatet.
-- `api_client.py` – Hämtar data från API:et med `requests`.
-- `security_events.json` – Innehåller 12 simulerade säkerhetshändelser.
-- `requirements.txt` – Innehåller projektets Pythonberoenden.
-- `.gitignore` – Förhindrar att exempelvis den virtuella miljön och `.env`-filer versionshanteras.
+- `main.py` – Programmets huvudfil och presentation av resultat.
+- `api_client.py` – API-kommunikation, felhantering och validering.
+- `api_data/security_events.json` – Simulerade säkerhetshändelser.
+- `api_data/invalid_structure.json` – Testdata med felaktig datastruktur.
+- `requirements.txt` – Projektets beroenden.
+- `.gitignore` – Filer som undantas från versionshantering.
+- `README.md` – Projektdokumentation.
 
 ## Installation
 
-Projektet kräver Python 3.
-
-Öppna en terminal i projektmappen.
-
-**1. Skapa en virtuell miljö:**
+Skapa och aktivera en virtuell miljö:
 
 ```bash
 python3 -m venv .venv
-```
-
-**2. Aktivera miljön på macOS/Linux:**
-
-```bash
 source .venv/bin/activate
-```
-
-**3. Installera beroenden:**
-
-```bash
-python3 -m pip install -r requirements.txt
+pip install -r requirements.txt
 ```
 
 ## Starta programmet
 
-**1. Starta den lokala HTTP-servern:**
-
-Kör följande kommando från projektmappen:
+Starta den lokala HTTP-servern:
 
 ```bash
 python3 -m http.server 8000 --bind 127.0.0.1 --directory api_data
 ```
 
-Servern körs på `http://127.0.0.1:8000/`.
-
-**2. Öppna en separat terminal och kör programmet:**
+Öppna en separat terminal, aktivera den virtuella miljön och kör programmet:
 
 ```bash
+source .venv/bin/activate
 python3 main.py
 ```
 
-Programmet kan även köras med funktionen **Run Python File** i Visual Studio Code, förutsatt att rätt Pythonmiljö är vald.
+## Felhantering
 
-## Exempel på resultat
+Programmet använder try/except för att hantera undantag och returnera tydliga resultat istället för att krascha vid förväntade API-fel.
 
-```text
---- SECURITY EVENT API MONITOR 1.0 ---
-API connection: SUCCESS
-HTTP status: 200
-Received events: 12
-Data type: list
-Event ID: 1
-Username: admin01
-Type: LOGIN_FAILED
-Source IP: 192.0.2.10
-```
+| Resultat         | Beskrivning                                                             |
+| ---------------- | ----------------------------------------------------------------------- |
+| SUCCESS          | API-anrop och validering lyckades.                                      |
+| CONNECTION_ERROR | Anslutningen till servern misslyckades.                                 |
+| TIMEOUT          | Tidsgränsen för anslutning eller läsning överskreds.                    |
+| HTTP_ERROR       | Servern returnerade ett HTTP-fel.                                       |
+| INVALID_JSON     | Svaret innehåller ogiltig JSON.                                         |
+| INVALID_DATA     | Informationen har felaktig struktur eller saknar obligatoriska nycklar. |
 
-## Funktionalitet
+Vid misslyckade API-anrop returneras `None` istället för säkerhetshändelser. Avsaknad av information ska inte tolkas som att säkerhetsmiljön är säker.
 
-Programmet:
+## Validering
 
-1. Skickar en HTTP GET-förfrågan till det lokala API:et.
-2. Använder en timeout för att begränsa hur länge förfrågan får vänta.
-3. Kontrollerar HTTP-svaret med `raise_for_status()`.
-4. Omvandlar JSON-svaret till Pythondata.
-5. Hämtar HTTP-statuskod och säkerhetshändelser.
-6. Skriver ut resultatet i terminalen.
+Funktionen `validate_events()` kontrollerar att informationen är en lista, att varje säkerhetshändelse är en dictionary och att samtliga obligatoriska nycklar finns.
 
-## Tester
+Obligatoriska nycklar:
 
-Följande tester har genomförts:
+- id
+- timestamp
+- event_type
+- username
+- source_ip
 
-**Test 1 – Fungerande API**
+Programmet hanterar även tomma listor utan att försöka läsa ett objekt som inte finns.
 
-Programmet anslöt till den lokala servern och tog emot 12 säkerhetshändelser.
+## Testresultat
 
-Resultat: `HTTP 200 OK`.
+| Test                          | Förväntat resultat     | Faktiskt resultat      |
+| ----------------------------- | ---------------------- | ---------------------- |
+| Fungerande API                | SUCCESS, HTTP 200      | SUCCESS, HTTP 200      |
+| Avstängd server               | CONNECTION_ERROR       | CONNECTION_ERROR       |
+| Felaktig URL                  | HTTP_ERROR, HTTP 404   | HTTP_ERROR, HTTP 404   |
+| Ogiltig JSON                  | INVALID_JSON           | Ej testat              |
+| Felaktig JSON-struktur        | INVALID_DATA, HTTP 200 | INVALID_DATA, HTTP 200 |
+| Saknade obligatoriska nycklar | INVALID_DATA, HTTP 200 | INVALID_DATA, HTTP 200 |
+| Timeout                       | TIMEOUT                | Ej testat              |
+| Tom lista                     | SUCCESS, 0 händelser   | Ej testat              |
+| Regressionstest               | SUCCESS, 12 händelser  | SUCCESS, 12 händelser  |
 
-**Test 2 – Avstängd server**
+## Begränsningar
 
-HTTP-servern stoppades och programmet kördes igen.
+Programmet kontrollerar att obligatoriska nycklar finns, men validerar inte deras värden eller individuella datatyper.
 
-Resultat: `requests.exceptions.ConnectionError`.
+Felhantering för timeout och ogiltig JSON är implementerad men har ännu inte verifierats praktiskt. Hanteringen av tomma listor har inte heller testats separat.
 
-**Test 3 – Felaktig URL**
-
-Servern startades igen, men programmets URL ändrades till en JSON-fil som inte existerade.
-
-Resultat: `requests.exceptions.HTTPError: 404 Client Error`.
-
-Efter testerna återställdes den korrekta URL:en och programmets funktion verifierades på nytt.
-
-## Felhantering och begränsningar
-
-Programmet använder `raise_for_status()` för att upptäcka HTTP-fel.
-
-Anslutningsfel och HTTP-fel orsakar i nuvarande version undantag som skrivs ut i terminalen. Programmet har ännu ingen egen `try/except`-hantering för dessa situationer.
-
-Säkerhetshändelserna är simulerade och hämtas från en lokal JSON-fil, inte från ett externt säkerhetssystem.
-
-## Versionshantering
-
-Projektet versionshanteras med Git och lagras i ett privat GitHub-repository.
-
-Den virtuella Pythonmiljön och andra onödiga lokala filer exkluderas med `.gitignore`.
+API:et är lokalt och använder simulerade säkerhetshändelser.
 
 ## Användning av AI
 
-AI har använts som stöd under arbetet med att förstå Python, HTTP, JSON, felsökning och dokumentation.
-
-Programmet har byggts och testats stegvis i Visual Studio Code, med praktiska kontroller av både fungerande anslutning och olika felsituationer.
+AI har använts som stöd vid felsökning, kodgranskning, förståelse av programmeringskoncept och dokumentation. Programmets funktionalitet har verifierats genom praktiska tester, med undantag för de testfall som anges som ej testade.
 
 ## Sammanfattning
 
-Projektet har gett praktisk erfarenhet av att arbeta med API-anrop i Python, hantera JSON-data, använda externa bibliotek och tolka HTTP-statuskoder.
-
-Det har också visat skillnaden mellan anslutningsfel och HTTP-fel samt hur Git och GitHub används för versionshantering.
+Version 1.1 förbättrar programmets robusthet genom strukturerad felhantering och validering av information från API:et. Programmet kan skilja mellan kommunikationsfel, HTTP-fel, ogiltig JSON och felaktig datastruktur.
