@@ -25,3 +25,29 @@ def find_suspicious_ips(failed_attempts):
             suspicious_ips[ip] = attempts
 
     return suspicious_ips
+
+
+def collect_users_by_ip(events):
+    users_by_ip = {}
+
+    for event in events:
+        if event["event_type"] == "LOGIN_FAILED":
+            ip = event["source_ip"]
+            username = event["username"]
+
+            if ip not in users_by_ip:
+                users_by_ip[ip] = set()
+
+            users_by_ip[ip].add(username)
+
+    return users_by_ip
+
+
+def find_password_spraying(users_by_ip):
+    suspicious_users = {}
+
+    for ip, users in users_by_ip.items():
+        if len(users) >= MIN_UNIQUE_USERS:
+            suspicious_users[ip] = users
+
+    return suspicious_users
