@@ -1,25 +1,28 @@
 from api_client import fetch_events
+import analyzer
+import report
 
 url = "http://127.0.0.1:8000/security_events.json"
 
 result = fetch_events(url, 5)
 
-print("--- SECURITY EVENT API MONITOR 1.1 ---")
+report.print_header()
 
 if result["result"] == "SUCCESS":
     events = result["events"]
-    print("API connection: SUCCESS")
-    print("HTTP status:", result["status_code"])
-    print("Received events:", len(events))
-    print("Data type:", type(events).__name__)
+    failed_attempts = analyzer.count_failed_by_ip(events)
+    suspicious_ips = analyzer.find_suspicious_ips(failed_attempts)
 
-    if events:
-        print("Event ID:", events[0]["id"])
-        print("Username:", events[0]["username"])
-        print("Type:", events[0]["event_type"])
-        print("Source IP:", events[0]["source_ip"])
-    else:
-        print("No security events received.")
+    users_by_ip = analyzer.collect_users_by_ip(events)
+    suspicious_users = analyzer.find_password_spraying(users_by_ip)
+
+    observations = len(suspicious_ips) + len(suspicious_users)
+
+    report.print_overall_status(observations, True)
+    report.print_system_status(result)
+    report.print_event_summary(events)
+    report.print_security_checks(suspicious_ips, suspicious_users)
+    report.print_summary(observations)
 else:
-    print("API connection:", result["result"])
-    print("HTTP status:", result["status_code"])
+    report.print_overall_status(0, False)
+    report.print_error(result)
