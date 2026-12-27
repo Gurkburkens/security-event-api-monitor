@@ -21,11 +21,16 @@ def validate_events(data):
     if not isinstance(data, list):
         return False
     required_keys = ["id", "timestamp", "event_type", "username", "source_ip"]
+    string_keys = ["timestamp", "event_type", "username", "source_ip"]
     for event in data:
         if not isinstance(event, dict):
             return False
         for key in required_keys:
             if key not in event:
                 return False
-        
+        for key in string_keys:
+            if not isinstance(event[key], str) or not event[key].strip():
+                return False 
+        if type(event["id"]) is not int:
+            return False
     return True
